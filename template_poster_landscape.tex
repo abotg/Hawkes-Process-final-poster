@@ -1,0 +1,261 @@
+\documentclass[
+    landscape,
+    a0paper
+]{ImperialPoster}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{multicol}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{parskip}
+\usepackage{relsize}
+
+\setlength{\columnsep}{2.5cm}
+\setlength{\parskip}{0.7em}
+
+\postertitle{Hawkes Processes and Algorithmic Trading}
+\posterauthors{Candidate Number: 02569373}
+
+\begin{document}
+
+\titlesection
+\vspace{1cm}
+
+\begin{multicols}{3}
+\smaller[3]
+
+% --------------------------
+% Column 1
+% --------------------------
+
+\vspace{1em}
+\section{Introduction}
+
+\vspace{1.5em}
+\textbf{Trades are not random — we seek to find structure in the system that will allow us to make market predictions.}
+
+\vspace{1.5em}
+In lectures we have been considering Poisson point processes (PPP), where in the 1D temporal case, we observe a time interval [0,T] and we have events that can occur at a potentially time dependent intensity $\lambda(t)$, a function determining rate of events and which are independent from one another, implying a total number of events which is Poisson distributed\textsuperscript{[1,2]}. This implies that the PPP is memoryless, the only intensity determining information is time. 
+
+In high-frequency trading (HFT), this assumption fails:
+\begin{itemize}
+  \item Trades cluster in time
+  \item The market exhibits memory
+  \item Large trades trigger short-term effects
+\end{itemize}
+
+Hawkes processes model this self-exciting behavior, where each event increases the probability of future ones.
+
+\vspace{2em}
+\section{Hawkes Point Process}
+
+\vspace{1.5em}
+The Hawkes process increases intensity after events using an exponential decay kernel.
+
+\vspace{1.5em}
+\subsection*{Default Hawkes Process}
+
+\vspace{1em}
+\[
+\lambda(t) = \mu + \sum_{t_i < t} \alpha e^{-\beta(t - t_i)}
+\]
+
+\vspace{1.5em}
+\subsection*{Marked Hawkes Process}
+
+\vspace{1em}
+\[
+\lambda(t) = \mu + \sum_{t_i < t} \alpha \cdot m_i^\gamma \cdot e^{-\beta(t - t_i)}
+\]
+
+\vspace{1em}
+with $\gamma \in (0, 1)$.
+
+\vspace{1.8em}
+\subsection*{Empirical Parameters}
+
+\vspace{1em}
+\begin{minipage}[t]{0.4\columnwidth}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parameter} & \textbf{Range} \\
+\midrule
+$\mu$     & 0.01 -- 1 \\
+$\alpha$  & 0.1 -- 1 \\
+$\beta$   & 0.5 -- 5 \\
+$\gamma$  & 0.3 -- 0.7 \\
+\bottomrule
+\end{tabular}
+\vspace{0.5em}
+\captionof{table}{Empirically observed parameter ranges in HFT.}
+\end{center}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.55\columnwidth}
+In this project we will consider kernel functions that undergo exponential decay with time, because they are simple, commonly used, and model the significant but temporary effect trades have on the market.
+
+In the marked case, we will consider scalings that are proportional to a power of the size of the trade, with the power $\gamma$ between 0 and 1. 
+
+These coefficients, in principle, can be found using maximum likelihood estimation, but we will be using empirically found values for HFT.
+\end{minipage}
+
+\vspace{2em}
+\subsection*{Stability Condition}
+
+\vspace{1em}
+For the unmarked Hawkes process, the expected number of offspring per event is:
+\[
+\eta = \int_0^\infty \alpha e^{-\beta t} \, dt = \frac{\alpha}{\beta}
+\]
+
+For stability, the ratio between $\alpha$ and $\beta$ must be:
+\[
+\frac{\alpha}{\beta} < 1
+\]
+
+This ensures the process is stationary and does not diverge with infinite intensity.
+
+\vfill\null
+\columnbreak
+
+% --------------------------
+% Column 2
+% --------------------------
+
+\vspace{1em}
+\section{Neural Hawkes Process}
+
+\vspace{1.5em}
+So far we have been looking at fixed linear sums of kernel functions, which are limited because markets are non-linear, the model cannot adapt to changes, and long-term dependencies can be missed. The Neural Hawkes process introduces (recurrent) neural network components into the intensity function, so the neural models learn the kernels from the data\textsuperscript{[3]}.
+
+\vspace{1.5em}
+\subsection*{Event History}
+
+\vspace{1em}
+\[
+\mathcal{H}_t = \{(t_1, x_1, m_1), \dots, (t_k, x_k, m_k)\}
+\]
+
+\vspace{1.5em}
+\subsection*{Neural Intensity}
+
+\vspace{1em}
+\[
+\lambda(t \mid \mathcal{H}_t) = f_\theta(\mathrm{RNN}(\mathcal{H}_t), t)
+\]
+
+\vspace{1em}
+A Softplus activation ensures positive intensities:
+\[
+\lambda(t \mid \mathcal{H}_t) = \mathrm{Softplus}(w^\top \phi(h_t, t) + b)
+\]
+
+\vspace{1.5em}
+\subsection*{Loss Function}
+
+\vspace{1em}
+\[
+\mathcal{L} = \sum_{i=1}^K \log \lambda(t_i \mid \mathcal{H}_{t_i}) - \int_0^T \lambda(t \mid \mathcal{H}_t)\, dt
+\]
+
+This is the negative log likelihood which is minimised to find the parameters which best suit the data, in the case of the Hawkes process these are not findable analytically, but numerical methods can be used for this optimisation.
+
+\vspace{1.5em}
+\subsection*{Log likelihood of similar process}
+
+\vspace{1em}
+\[
+\log \mathcal{L} = \sum_{i=1}^{d} \sum_{k=1}^{N_i} \log \left( \mu_i(q(t_k^-)) + \sum_{j=1}^{d} \sum_{t_j < t_k} \alpha_{ij} e^{-\beta_{ij}(t_k - t_j)} \right)
+- \sum_{i=1}^{d} \int_{0}^{T} \left( \mu_i(q(t^-)) + \sum_{j=1}^{d} \sum_{t_j < t} \alpha_{ij} e^{-\beta_{ij}(t - t_j)} \right) dt
+\]
+
+\vspace{1em}
+This is what the reduction of the log likelihood would look like for a Hawkes process with slightly different assumptions: it is not marked, the base rate depends on the observed market state, and it is multivariate\textsuperscript{[4]}.
+
+\vspace{1.5em}
+\begin{center}
+\includegraphics[width=0.9\columnwidth]{hawkes_marked_intensity}
+\captionof{figure}{Marked Hawkes intensity simulation}
+\end{center}
+
+\vspace{1.5em}
+\textbf{There are some disadvantages of Neural Hawkes processes:} they are much more computationally complex, it is hard to justify decisions as humans do not directly pick the parameters, very large data sets are needed and training can be slow, as well as the numerical integration of the loss can be difficult.
+
+\vfill\null
+\columnbreak
+
+% --------------------------
+% Column 3
+% --------------------------
+
+\vspace{1em}
+\section{Learning the Model}
+
+\vspace{1.5em}
+The RNN hidden state updates at each event:
+\[
+h_i = \tanh(W_x x_i + W_h h_{i-1} + b)
+\]
+
+\vspace{1em}
+Where:
+\begin{itemize}
+  \item $W_x$, $W_h$: learned weight matrices
+  \item $b$: bias vector
+\end{itemize}
+
+\vspace{1.5em}
+\subsection*{Simulation Example}
+
+\vspace{1em}
+\begin{center}
+\includegraphics[width=0.68\columnwidth]{Neural_Hawkes_Intensity}
+\captionof{figure}{Neural Hawkes intensity simulation}
+\end{center}
+
+\vspace{1.5em}
+\subsection*{Empirical Comparison}
+
+\vspace{1em}
+\begin{center}
+\includegraphics[width=0.52\columnwidth]{Hawkes_normal_neural_comparison.png}
+\captionof{figure}{Comparison of model performance (log-likelihood) between classical Hawkes and Neural Hawkes models. Data adapted from Mei and Eisner (2017).}
+\end{center}
+
+\vspace{0.5em}
+The top two lines represent the neural Hawkes models developed by Mei and Eisner and the bottom line represents the data modelled by the standard Hawkes model, the increased likelihood with less training for the neural models shows the utility of the models.
+
+\vspace{1.5em}
+\section{Conclusion}
+
+\vspace{1.5em}
+The Hawkes process is a large conceptual improvement to the Poisson model in this case, but Neural Hawkes models have the advantage of non-linear dependencies, can include both short and long-term market memory and can evolve over time with changes in the structure of the markets.
+
+\vspace{1.5em}
+\section{References}
+
+{\small
+\begin{enumerate}
+  \item E. Bacry and J.F. Muzy.  
+  \textit{Second order statistics characterization of Hawkes processes and non-parametric estimation.}  
+  2015.
+
+  \item Khalil Dayri and Mathieu Rosenbaum.  
+  \textit{Large Tick Assets: Implicit Spread and Optimal Tick Size.}  
+  2012.
+
+  \item H. Mei and J. Eisner.  
+  \textit{The Neural Hawkes Process: A Neurally Self-Modulating Multivariate Point Process.}  
+  arXiv preprint arXiv:1612.09328, 2017.
+
+  \item Candidate 1037839.  
+  \textit{Hawkes Models for LOB Dynamics.}  
+  University of Oxford.
+\end{enumerate}
+}
+
+\end{multicols}
+\end{document}
